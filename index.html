@@ -1200,10 +1200,10 @@ function getBiome() {
   }
 
   if (x < 90) {
-    return "❄️ Frozen Plains";
+    return "🌲 Pine Valley";
   }
 
-  return "🏙️ Frozen City";
+  return "🌲 Deep Forest";
 }
 
 // HUD güncelleme
@@ -1341,7 +1341,7 @@ function updatePlayerMovement(delta) {
       player.position.z = nextZ;
     }
 
-    player.position.x = THREE.MathUtils.clamp(player.position.x, -148, 458);
+    player.position.x = THREE.MathUtils.clamp(player.position.x, -148, 208);
     player.position.z = THREE.MathUtils.clamp(player.position.z, -118, 118);
 
     // Karakter hareket yönüne dönsün.
@@ -3488,7 +3488,7 @@ function updateSpawns(delta) {
   spawnTimer = 0;
   if (zombieList.filter(z => !z.dead).length >= 20) return;
   const angle = Math.random() * Math.PI * 2;
-  const x = THREE.MathUtils.clamp(player.position.x + Math.cos(angle) * 40, -145, 455);
+  const x = THREE.MathUtils.clamp(player.position.x + Math.cos(angle) * 40, -145, 205);
   const z = THREE.MathUtils.clamp(player.position.z + Math.sin(angle) * 40, -115, 115);
   createZombie(x, z, Math.random() < 0.25 ? "fast" : "normal");
 }
@@ -4129,7 +4129,7 @@ createZombie = function (x, z, type) { if (type === "wolf") createWolf(x, z); el
 
 function spawnPack(size) {
   const angle = Math.random() * Math.PI * 2;
-  const x = THREE.MathUtils.clamp(player.position.x + Math.cos(angle) * 45, -140, 455);
+  const x = THREE.MathUtils.clamp(player.position.x + Math.cos(angle) * 45, -140, 200);
   const z = THREE.MathUtils.clamp(player.position.z + Math.sin(angle) * 45, -110, 110);
   for (let i = 0; i < size; i++) createZombie(x + i * 2, z + (i % 2) * 2, "wolf");
 }
@@ -4424,7 +4424,7 @@ function startWave() {
     const a = Math.random() * Math.PI * 2, r = 28 + Math.random() * 14;
     const roll = Math.random();
     const type = gameDay > 1 && roll < 0.12 ? "armored" : roll < 0.24 ? "exploder" : roll < 0.36 ? "spitter" : roll < 0.55 ? "fast" : "normal";
-    createZombie(THREE.MathUtils.clamp(player.position.x + Math.cos(a) * r, -145, 455), THREE.MathUtils.clamp(player.position.z + Math.sin(a) * r, -115, 115), type);
+    createZombie(THREE.MathUtils.clamp(player.position.x + Math.cos(a) * r, -145, 205), THREE.MathUtils.clamp(player.position.z + Math.sin(a) * r, -115, 115), type);
   }
   if (gameDay % 2 === 0) createZombie(player.position.x + 35, player.position.z, "boss");
   showNotification("🌙 Night " + gameDay + ": " + count + " zombies are coming!");
@@ -5408,7 +5408,7 @@ updateEffects = function (delta) {
 };
 
 // layout: help top-left, map top-right, vitals bottom-left, actions bottom-right
-document.getElementById("help").innerHTML = "<b>Survival guide (? to hide)</b><p>WASD move · Shift run · click shoot<br>E search and pick up · R reload<br>B weapons · V build · P menu</p><p><b>Tips</b><br>Running drains stamina.<br>Wolves circle before they lunge.<br>Climb cliffs by the stair ramps.</p>";
+document.getElementById("help").innerHTML = "<b>Survival guide (? to hide)</b><p>WASD move · Shift run · click shoot<br>E search and pick up · R reload<br>B weapons · V build · P menu</p><p><b>Tips</b><br>Running drains stamina.<br>Wolves circle before they lunge.<br>Stay on the trails to find houses.</p>";
 document.getElementById("help").hidden = false;
 style.textContent += `
 #hud, #help, #survivalInfo, #inventory, #toolbar button, #hud p { backdrop-filter: blur(8px); }
@@ -5850,7 +5850,7 @@ sound = function (length, volume, frequency) {
   if (length !== 0.14 || !bus) return stepOnSnow(length, volume, frequency);
   if (inWater(player.position)) { noise(0, 0.22, 0.22, "bandpass", 900, 0.2); noise(0.05, 0.18, 0.1, "highpass", 2500, 0.1); }
   else if (houses.some(h => Math.abs(player.position.x - h.x) < h.w / 2 && Math.abs(player.position.z - h.z) < h.d / 2)) voice("sine", [150, 80], 0.09, 0.25, 600, 1, 0, 0.2);
-  else if (Math.abs(player.position.z - 20) < 5) noise(0, 0.05, 0.14, "bandpass", 2200, 0.15);
+  else if (false) noise(0, 0.05, 0.14, "bandpass", 2200, 0.15);
   else if (!crouching) stepOnSnow(length, volume, frequency);
 };
 
@@ -6654,7 +6654,7 @@ updateEffects = function (delta) {
       z.skin.last.copy(z.group.position); z.group.add(z.skin.model);
     }
     z.group.children.forEach(c4 => c4.visible = c4 === z.skin.model);
-    if (z.dead || !step) return;
+    if (z.dead || !step || z.group.position.distanceTo(player.position) > 40) return;
     animate(z.skin, z.group.position, step, 3.4);
     const t = flow.value * 3 + n, close = z.group.position.distanceTo(player.position) < 2.8;
     const swing = close ? Math.sin(t * 3) * 0.6 : Math.sin(t) * 0.12;
@@ -6788,6 +6788,377 @@ document.head.appendChild(polish);
 // keep the ammo counter above the action buttons on narrower windows
 panel.id = "ammoPanel";
 style.textContent += "@media (max-width: 1100px) { #ammoPanel { bottom: 262px !important; } }";
+
+// ===== CAMERA AND MAPS, as in the reference game =====
+const focus = player.position.clone(), look = new THREE.Vector3();
+let cameraFar = 0, cameraTime = performance.now();
+updatePlayerCamera = function () {
+  const now = performance.now(), dt = Math.min((now - cameraTime) / 1000, 0.1); cameraTime = now;
+  const damp = (a, b, rate) => THREE.MathUtils.damp(a, b, rate, dt), clamp = THREE.MathUtils.clamp;
+  camera.fov = 38; camera.near = 1; camera.far = 220; camera.updateProjectionMatrix();
+  // the view leans a little toward where you point, or ahead of the snowmobile
+  const lean = riding ? 0 : 0.17;
+  let lx = player.position.x, lz = player.position.z;
+  if (aimRay.ray.intersectPlane(aimPlane, aimPoint)) { lx += clamp(aimPoint.x - player.position.x, -16, 16) * lean; lz += clamp(aimPoint.z - player.position.z, -12, 12) * lean; }
+  if (Math.hypot(focus.x - lx, focus.z - lz) > 30) { focus.x = lx; focus.z = lz; }
+  focus.x = damp(focus.x, lx, 6); focus.z = damp(focus.z, lz, 6); focus.y = damp(focus.y, player.position.y, 6);
+  const far = (VIEW / 29) * (riding ? 1.18 : 1);
+  cameraFar = damp(cameraFar || far, far, 2);
+  const q = Math.min(shake, 1) ** 2, t = now * 0.045;
+  camera.position.set(focus.x + Math.sin(t) * q * 0.9, focus.y + 25 * cameraFar + Math.sin(t * 1.3) * q * 0.5, focus.z + 17.5 * cameraFar + Math.cos(t * 0.9) * q * 0.9);
+  look.set(focus.x + Math.sin(t) * q * 0.6, focus.y + 0.6, focus.z);
+  camera.lookAt(look); camera.rotateZ(Math.sin(t * 0.8) * q * 0.03); camera.updateMatrixWorld();
+  aimRay.setFromCamera(pointer, camera); aimPlane.constant = -1.6 - player.position.y;
+  if (aimRay.ray.intersectPlane(aimPlane, aimPoint)) aim = Math.atan2(aimPoint.x - player.position.x, aimPoint.z - player.position.z);
+  player.rotation.y = aim;
+  const a = clamp((gameHour - 6) / 13, 0, 1) * Math.PI;
+  sun.position.set(player.position.x + Math.cos(a) * 32, player.position.y + 9 + Math.sin(a) * 24, player.position.z + 14);
+  sun.target.position.copy(player.position);
+};
+
+// painted chart of the whole world, 3 pixels per metre
+const chart = document.createElement("canvas"); chart.width = 1824; chart.height = 720;
+const CX = x => (x + 150) * 3, CZ = z => (z + 120) * 3;
+function paintChart() {
+  const g = chart.getContext("2d");
+  [[-150, -30, "#b3c4ba"], [-30, 92, "#cddae4"], [92, 215, "#a7b0b8"], [215, 458, "#b4b3a9"]].forEach(([a, b, color]) => { g.fillStyle = color; g.fillRect(CX(a), 0, (b - a) * 3, 720); });
+  g.lineCap = "round";
+  const line = (points, width, color) => { g.strokeStyle = color; g.lineWidth = width * 3; g.beginPath(); points.forEach(([x, z]) => g.lineTo(CX(x), CZ(z))); g.stroke(); };
+  line(course.map(c5 => [c5.x, c5.z]), 6, "#6fa6c6");
+  g.fillStyle = "#6fa6c6"; g.beginPath(); g.ellipse(CX(-60), CZ(55), 34.5, 26, 0, 0, 7); g.fill();
+  [[[-150, 20], [458, 20], 8], [[150, -120], [150, 120], 9], [[305, -120], [305, 120], 7], [[385, 20], [385, 110], 6]].forEach(([a, b, w]) => line([a, b], w, "#5b6570"));
+  line([[-90, 20], [-91, 4], [-102, 3]], 2, "#8d8474");
+  g.strokeStyle = "#7d8a96"; g.lineWidth = 3; terrainY.data.flats.forEach(([x0, x1, z0, z1]) => g.strokeRect(CX(x0), CZ(z0), (x1 - x0) * 3, (z1 - z0) * 3));
+  g.fillStyle = "#3f6650"; mapObstacles.forEach(o => { if (o.radius === 1.5) { g.beginPath(); g.arc(CX(o.x), CZ(o.z), 4.2, 0, 7); g.fill(); } });
+  g.fillStyle = "#4a4f57";
+  mapObstacles.forEach(o => { if (o.radius >= 4) g.fillRect(CX(o.x - 5), CZ(o.z - 5), 30, 30); });
+  sites().forEach(([x, z, w, d]) => g.fillRect(CX(x - w / 2), CZ(z - d / 2), w * 3, d * 3));
+  solids.forEach(o => { if (o.x > 215) g.fillRect(CX(o.x - o.hw), CZ(o.z - o.hd), o.hw * 6, o.hd * 6); });
+}
+paintChart();
+function mark(g, x, y, color, r, shape2) {
+  g.fillStyle = color; g.strokeStyle = "#0b1218"; g.lineWidth = 2; g.beginPath();
+  if (shape2 === "diamond") { g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); } else g.arc(x, y, r, 0, 7);
+  g.fill(); g.stroke();
+}
+map.width = map.height = 380;
+map.style.cssText = "position:fixed;right:15px;top:15px;z-index:5;width:190px;height:190px;border-radius:10px;border:1px solid #ffffff2e;background:#1a2733";
+drawMap = function () {
+  const g = mc, k = 4;
+  g.fillStyle = "#1a2733"; g.fillRect(0, 0, 380, 380);
+  g.save(); g.translate(190, 190); g.scale(k / 3, k / 3); g.drawImage(chart, -CX(player.position.x), -CZ(player.position.z)); g.restore();
+  g.fillStyle = gameHour >= 19 || gameHour < 6 ? "rgba(10,18,34,.5)" : "rgba(10,18,28,.18)"; g.fillRect(0, 0, 380, 380);
+  const at = (o, edge) => {
+    let x = (o.x - player.position.x) * k, y = (o.z - player.position.z) * k;
+    const m = Math.max(Math.abs(x), Math.abs(y)) / 172;
+    if (m > 1) { if (!edge) return null; x /= m; y /= m; }
+    return [190 + x, 190 + y];
+  };
+  const square = (o, color, size) => { const q2 = at(o); if (q2) { g.fillStyle = color; g.fillRect(q2[0] - size / 2, q2[1] - size / 2, size, size); } };
+  builtObjects.forEach(o => square(o.mesh.position, "#d99b55", 8));
+  loot.forEach(c6 => { if (!c6.open) square(c6.g.position, "#f6e2a8", 6); });
+  stories.forEach(([, , x, z], i) => { if (!readNotes.includes(i)) square({ x, z }, "#ffffff", 6); });
+  zombieList.forEach(e => { if (!e.dead && canSee(e.group.position)) { const q2 = at(e.group.position); if (q2) mark(g, q2[0], q2[1], e.type === "wolf" ? "#ffa62b" : "#f0383d", e.type === "boss" ? 11 : 6); } });
+  mark(g, ...at(dog.position, true), "#4dff88", 6); mark(g, ...at(sled.position, true), "#3fc4ff", 7); mark(g, ...at(camp, true), "#ffffff", 7, "diamond");
+  const goal = objective(); if (goal) mark(g, ...at(goal, true), "#ffb347", 11, "diamond");
+  g.save(); g.translate(190, 190); g.rotate(-aim + Math.PI); g.fillStyle = "#fff"; g.strokeStyle = "#0b1218"; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.stroke(); g.fill(); g.restore();
+};
+
+// full map on M
+const mapMenu = document.createElement("div"); mapMenu.id = "mapMenu"; mapMenu.className = "menu";
+mapMenu.innerHTML = '<div class="menu-content" style="width:min(1100px,94vw);max-width:none"><h2>Map</h2><canvas width="1824" height="720" style="width:100%;border-radius:8px"></canvas><button>Close (M)</button></div>';
+document.body.appendChild(mapMenu);
+function openMap() {
+  closeMenus(); firing = false; mapMenu.style.display = "flex";
+  const g = mapMenu.querySelector("canvas").getContext("2d");
+  g.drawImage(chart, 0, 0);
+  const label = (o, text, color) => {
+    mark(g, CX(o.x), CZ(o.z), color, 11, "diamond");
+    g.font = "700 21px Bahnschrift, system-ui, sans-serif"; g.textAlign = o.x > 380 ? "right" : "left"; g.lineWidth = 4; g.strokeStyle = "#0b1218";
+    const x = CX(o.x) + (o.x > 380 ? -16 : 16); g.strokeText(text, x, CZ(o.z) + 7); g.fillStyle = "#fff"; g.fillText(text, x, CZ(o.z) + 7);
+  };
+  label(camp, "Camp", "#fff"); label(mast, "Radio tower", "#ff6a5a");
+  spots.forEach(([name, x, z], i) => { if (!parts2[i]) label({ x, z }, name[0].toUpperCase() + name.slice(1), "#ffb347"); });
+  if (sled.position.distanceTo(camp) > 22) label(sled.position, "Snowmobile", "#3fc4ff");
+  label(player.position, "You", "#2e6bff");
+}
+menuIds.KeyM = "mapMenu";
+const closeWithoutMap = closeMenus;
+closeMenus = function () { closeWithoutMap(); mapMenu.style.display = "none"; };
+mapMenu.querySelector("button").onclick = () => closeMenus();
+addEventListener("keydown", e => { if (e.code === "KeyM") openMap(); });
+style.textContent += "#survivalInfo { top: 217px !important; width: 172px !important; }";
+
+// ===== LEVELS, PERKS, GRENADES, HIT FEEDBACK =====
+let xp = 0, heroLevel = 1, grenades = 3, pending = 0, combo = 0, comboTime = 0;
+let perks = { power: 0, reload: 0, heal: 0, bombs: 0 };
+const baseGuns = JSON.parse(JSON.stringify(guns));
+const perkInfo = { power: ["Stronger shots", "+1 damage for every gun"], reload: ["Quick hands", "Reload 20% faster"], heal: ["Tough", "Slowly regain health"], bombs: ["Demolition", "+4 grenades now, bigger blasts"] };
+function applyPerks() {
+  Object.entries(baseGuns).forEach(([k, g]) => { guns[k].damage = g.damage + perks.power; guns[k].reload = g.reload * 0.8 ** perks.reload; });
+}
+const perkMenu = document.createElement("div"); perkMenu.id = "perkMenu"; perkMenu.className = "menu";
+perkMenu.style.background = "#02050acc";
+perkMenu.innerHTML = '<div class="craftBox"><h2>Level up</h2><p>Choose one skill</p>' +
+  Object.entries(perkInfo).map(([k, [name, text]]) => '<div class="recipe" data-perk="' + k + '" style="cursor:pointer"><div><b>' + name + "</b><br><small>" + text + "</small></div></div>").join("") + "</div>";
+document.body.appendChild(perkMenu);
+menuIds.Perk = "perkMenu";
+const closeWithoutPerks = closeMenus;
+closeMenus = function () { closeWithoutPerks(); perkMenu.style.display = "none"; };
+perkMenu.addEventListener("click", e => {
+  const key = e.target.closest("[data-perk]")?.dataset.perk;
+  if (!key) return;
+  perks[key]++; pending--; if (key === "bombs") grenades += 4;
+  applyPerks(); perkMenu.style.display = "none";
+});
+
+// grenades (T)
+const flying = [], booms = [];
+function throwGrenade() {
+  if (grenades <= 0) return showNotification("No grenades left.");
+  grenades--;
+  const to = new THREE.Vector3(Math.sin(aim), 0, Math.cos(aim));
+  const reach = aimRay.ray.intersectPlane(aimPlane, aimPoint) ? Math.min(14, Math.hypot(aimPoint.x - player.position.x, aimPoint.z - player.position.z)) : 9;
+  const mesh = new THREE.Mesh(cached(THREE.SphereGeometry, 0.22, 10, 8), createMaterial(0x3f4a2a)); scene.add(mesh);
+  flying.push({ mesh, from: player.position.clone(), to: to.multiplyScalar(reach).add(player.position), time: 0 });
+}
+function explode(at) {
+  const radius = 6 + perks.bombs;
+  zombieList.forEach(z => {
+    if (z.dead || z.group.position.distanceTo(at) > radius) return;
+    z.hp -= 9; if (z.hp <= 0) killZombie(z);
+  });
+  if (player.position.distanceTo(at) < 3.5) playerHealth = Math.max(0, playerHealth - 20);
+  allParticles(at, "#ffb02a", 70); allParticles(at, "#555555", 40);
+  shake = 1; makeNoise(at, 50);
+  noise(0, 1.1, 1, "lowpass", 500, 1); voice("sine", [90, 30], 0.7, 1, 200, 1, 0, 0.5);
+  booms.push({ at: at.clone(), life: 0.35, radius });
+}
+addEventListener("keydown", e => { if (e.code === "KeyT" && gameRunning && !menuIsOpen) throwGrenade(); });
+
+// floating damage numbers, XP and combos
+const numbers = [];
+const levelRow = document.createElement("p"); document.getElementById("hud").appendChild(levelRow);
+const beforeSkill = updateEffects;
+updateEffects = function (delta) {
+  beforeSkill(delta);
+  if (!gameRunning || menuIsOpen) return;
+  zombieList.forEach(z => {
+    if (z.shownHp !== undefined && z.hp < z.shownHp) numbers.push({ at: z.group.position.clone(), value: Math.ceil(z.shownHp - z.hp), life: 0.8, dead: z.hp <= 0 });
+    z.shownHp = z.hp;
+    if (z.dead && !z.counted) {
+      z.counted = true;
+      combo = comboTime > 0 ? combo + 1 : 1; comboTime = 4;
+      xp += (z.type === "boss" ? 100 : z.type === "wolf" ? 18 : 12) + (combo - 1) * 2;
+      if (Math.random() < 0.15) grenades++;
+    }
+  });
+  comboTime -= delta;
+  if (xp >= heroLevel * 60) { xp -= heroLevel * 60; heroLevel++; pending++; }
+  if (pending > 0 && !anyMenuOpen()) { firing = false; perkMenu.style.display = "flex"; }
+  if (perks.heal) playerHealth = Math.min(100, playerHealth + delta * 0.6 * perks.heal);
+  for (let i = flying.length - 1; i >= 0; i--) {
+    const g = flying[i]; g.time += delta / 0.7;
+    const t = Math.min(g.time, 1);
+    g.mesh.position.lerpVectors(g.from, g.to, t); g.mesh.position.y = terrainY(g.mesh.position.x, g.mesh.position.z) + 0.3 + Math.sin(t * Math.PI) * 4;
+    g.mesh.rotation.x += delta * 12;
+    if (g.time >= 1) { scene.remove(g.mesh); flying.splice(i, 1); explode(g.mesh.position); }
+  }
+  for (let i = booms.length - 1; i >= 0; i--) {
+    const b5 = booms[i]; if ((b5.life -= delta) <= 0) { booms.splice(i, 1); continue; }
+    const c7 = screenPos(b5.at, 0.5), size = fxCanvas.height / VIEW * b5.radius * (1.2 - b5.life * 2);
+    const flashFill = fx.createRadialGradient(c7.x, c7.y, 0, c7.x, c7.y, Math.max(size, 1));
+    flashFill.addColorStop(0, "rgba(255,240,190," + b5.life * 2.6 + ")"); flashFill.addColorStop(1, "rgba(255,110,20,0)");
+    fx.fillStyle = flashFill; fx.fillRect(c7.x - size, c7.y - size, size * 2, size * 2);
+  }
+  fx.textAlign = "center";
+  for (let i = numbers.length - 1; i >= 0; i--) {
+    const n = numbers[i]; if ((n.life -= delta) <= 0) { numbers.splice(i, 1); continue; }
+    const at = screenPos(n.at, 3 + (0.8 - n.life) * 2);
+    fx.globalAlpha = Math.min(1, n.life * 2); fx.font = "800 " + (n.dead ? 24 : 18) + "px system-ui"; fx.lineWidth = 4; fx.strokeStyle = "#000";
+    fx.strokeText(n.value, at.x, at.y); fx.fillStyle = n.dead ? "#ffb454" : "#fff"; fx.fillText(n.value, at.x, at.y); fx.globalAlpha = 1;
+  }
+  if (combo > 1 && comboTime > 0) { fx.font = "900 26px system-ui"; fx.fillStyle = "#ffb454"; fx.fillText("COMBO x" + combo, fxCanvas.width / 2, fxCanvas.height * 0.2); }
+  const text = "Lv " + heroLevel + " · XP " + xp + "/" + heroLevel * 60 + " · T: " + grenades + " bombs";
+  if (levelRow.textContent !== text) { levelRow.textContent = text; levelRow.style.setProperty("--v", Math.round(xp / (heroLevel * 60) * 100) + "%"); levelRow.style.setProperty("--c", "#6a4fa0"); }
+};
+const s2 = saveGame, l2 = loadGame, r2 = resetWorld;
+saveGame = function () { if (pause.style.display === "flex") return; s2(); localStorage.setItem("zombieSkills", JSON.stringify({ xp, heroLevel, grenades, perks, pending })); };
+loadGame = function () { l2(); try { const d = JSON.parse(localStorage.getItem("zombieSkills")); if (d) ({ xp, heroLevel, grenades, perks, pending } = d); } catch (e) {} applyPerks(); };
+resetWorld = function () {
+  r2(); xp = pending = combo = 0; heroLevel = 1; grenades = 3; perks = { power: 0, reload: 0, heal: 0, bombs: 0 }; applyPerks();
+  flying.forEach(g => scene.remove(g.mesh)); flying.length = booms.length = numbers.length = 0;
+};
+
+// ===== NEW WORLD: the forest where you and your dog came to live =====
+const keep = new Set([player, dog, world, river, lake, grass, sled, campModel, sun.target, torch, torch.target, ...zombieList.map(z => z.group), ...items.map(i => i.mesh), ...loot.map(c => c.g), ...herd.map(d => d.g), ...partModels, ...noteMeshes, ...crows]);
+scene.children.slice().forEach(o => { if (!keep.has(o) && !o.isLight) scene.remove(o); });
+[mapObstacles, solids, houses, mapObjects, fires, lights].forEach(list => list.length = 0);
+terrainY.data.flats = []; terrainY.data.ramps = [];
+water.position.set(9999, 0, 9999); populateEast = () => {};
+world.geometry = new THREE.PlaneGeometry(360, 240).rotateX(-Math.PI / 2).translate(30, 0, 0);
+world.material.vertexColors = false; world.material.needsUpdate = true;
+
+const HOUSES = [ // x, z, width, depth, wall, roof, name
+  [-96, -11, 12, 9, 0x8a5a38, 0x7a2f28, "Your cabin"], [-60, -68, 10, 8, 0x6b4a32, 0x3f4f3a, "Hunter's lodge"], [-118, 62, 11, 9, 0x76563c, 0x55372a, "Old farm"],
+  [-38, 40, 9, 8, 0x5f4a3a, 0x39475a, "Woodcutter"], [48, -58, 14, 10, 0x9a8a6a, 0x6a3a2a, "Forest inn"], [92, 72, 11, 9, 0x6f7a6a, 0x44322a, "Ranger station"],
+  [128, -22, 10, 9, 0x8a6a4a, 0x2f4a4a, "Lake house"], [170, -82, 12, 9, 0x6a5040, 0x5a2a2a, "Sawmill"], [-10, -96, 9, 8, 0x7a6048, 0x30404a, "Empty house"], [158, 46, 10, 8, 0x5a4a38, 0x6a4a28, "Trapper's hut"]];
+sites = () => HOUSES.map(h => h.slice(0, 6).concat(1));
+
+// houses: walls, a doorway, furniture, and a roof that hides when you are inside
+HOUSES.forEach(([x, z, w, d, color, roofColor]) => {
+  const shell = new THREE.Group(); shell.position.set(x, 0, z);
+  const wall = (cx, cz, sx, sz, h) => {
+    for (let y = 0.2; y < h; y += 0.4) box(shell, sx + (sx > 1 ? 0 : (y * 10 % 8 < 4 ? 0.12 : 0)), 0.36, sz, color, cx, y, cz); // log courses
+    solids.push({ x: x + cx, z: z + cz, hw: sx / 2 + 0.3, hd: sz / 2 + 0.3 });
+  };
+  box(shell, w, 0.1, d, 0x6a4a30, 0, 0.08, 0);
+  wall(0, -d / 2, w, 0.45, 2.8); wall(-w / 2, 0, 0.45, d, 2.8); wall(w / 2, 0, 0.45, d, 2.8);
+  const side = (w - 2.8) / 2; [-1, 1].forEach(n => wall(n * (1.4 + side / 2), d / 2, side, 0.45, 1.2));
+  box(shell, 1.6, 0.45, 2.4, 0x5c4030, -w / 2 + 1.5, 0.35, -d / 2 + 1.8); box(shell, 1.5, 0.2, 1.7, 0x9a3f3a, -w / 2 + 1.5, 0.66, -d / 2 + 2.1); box(shell, 1.1, 0.2, 0.5, 0xf2f2f2, -w / 2 + 1.5, 0.72, -d / 2 + 1);
+  box(shell, 1.8, 0.15, 1.1, 0x8a6038, w / 2 - 1.8, 0.9, -d / 2 + 1.6); box(shell, 0.15, 0.9, 0.15, 0x4a3020, w / 2 - 1.8, 0.45, -d / 2 + 1.6);
+  box(shell, 3, 0.03, 2.2, 0x8c3b3b, 0.4, 0.15, 0.6);
+  bake(shell);
+  const top = new THREE.Group(); top.position.set(x, 0, z);
+  const half = d / 2 + 0.7, tilt = 0.5;
+  [-1, 1].forEach(n => {
+    box(top, w + 1.4, 0.28, half / Math.cos(tilt), roofColor, 0, 2.85 + Math.tan(tilt) * half / 2, n * half / 2).rotation.x = n * tilt;
+    box(top, w + 1.45, 0.1, half * 0.5, 0xeef5fa, 0, 3.05 + Math.tan(tilt) * half * 0.72, n * half * 0.26).rotation.x = n * tilt;
+  });
+  box(top, w + 1.5, 0.3, 0.45, 0x2a211c, 0, 2.95 + Math.tan(tilt) * half, 0);
+  box(top, 0.9, 1.8, 0.9, 0x70625a, w * 0.3, 4.2, -d * 0.2);
+  houses.push({ x, z, w, d, roof: bake(top) });
+});
+
+// stream, lake and a log bridge
+new THREE.CatmullRomCurve3([[-28, -120], [8, -62], [-6, 2], [22, 60], [16, 120]].map(([x, z]) => new THREE.Vector3(x, 0.09, z))).getPoints(course.length - 1).forEach((v, i) => course[i].copy(v));
+course.forEach((pt, i) => {
+  const next = course[Math.min(i + 1, course.length - 1)], prev = course[Math.max(i - 1, 0)];
+  const sideways = new THREE.Vector3(next.z - prev.z, 0, prev.x - next.x).normalize().multiplyScalar(2.9);
+  rp.setXYZ(i * 2, pt.x - sideways.x, 0.09, pt.z - sideways.z); rp.setXYZ(i * 2 + 1, pt.x + sideways.x, 0.09, pt.z + sideways.z);
+});
+rp.needsUpdate = true;
+const POND = { x: 118, z: 8, rx: 17, rz: 12 };
+lake.position.set(POND.x, 0.1, POND.z); lake.scale.set(POND.rx, POND.rz, 1);
+inWater = p => !(Math.abs(p.z - 2) < 3 && Math.abs(p.x + 6) < 7) && (((p.x - POND.x) / POND.rx) ** 2 + ((p.z - POND.z) / POND.rz) ** 2 < 1 || course.some(c8 => Math.hypot(p.x - c8.x, p.z - c8.z) < 2.6));
+
+// radio tower, notes, camp, loot
+mast.set(186, 0, 88);
+[["Hunter's lodge", -60, -64], ["Forest inn", 48, -52], ["Sawmill", 170, -77]].forEach(([name, x, z], i) => { spots[i] = [name, x, z]; partModels[i].position.set(x, 0, z); });
+const tales = [["My diary", "I left the city with my dog. No neighbours, no noise. Just the pines.", -98, -13], ["My diary, week 6", "The radio talked about a sickness in town. We are far enough, I thought.", -93, -8],
+  ["Hunter's note", "Men walk the woods at night. They do not breathe in the cold.", -60, -68], ["Ranger log", "Fire a shot and they all come. Stay low. Trust the dog, he smells them first.", 92, 72],
+  ["Child's drawing", "A dog and a tall mast with a red light. 'Dad is calling the helicopter.'", 128, -22], ["Radio operator", "I split the radio: lodge, inn, sawmill. The tower is in the far south-east.", 170, -82]];
+tales.forEach((t, i) => { stories[i] = t; noteMeshes[i].position.set(t[2], 0.6, t[3]); });
+camp.set(-84, 0, -8); campModel.position.copy(camp);
+loot.forEach((c9, i) => { const h = HOUSES[i % HOUSES.length], k = Math.floor(i / HOUSES.length); c9.g.visible = k < 3; c9.g.position.set(h[0] + [2.6, -2.6, 0][k % 3], 0, k < 3 ? h[1] + [1.8, 1.8, -2.4][k] : 9999); });
+
+// ground texture: snow, needle litter and dirt trails from your cabin
+g2.clearRect(0, 0, 1440, 960); g2.fillStyle = "#cfdbe2"; g2.fillRect(0, 0, 1440, 960);
+for (let i = 0; i < 5200; i++) blob(between(-150, 210), between(-120, 120), between(1.5, 7), ["rgba(70,86,62,0.28)", "rgba(255,255,255,0.65)", "rgba(110,92,66,0.22)", "rgba(140,170,195,0.2)"][i % 4]);
+const trails = HOUSES.slice(1).map(h => { const hub = h[0] < 0 ? [-90, 2] : [-6, 2]; return [hub, [(hub[0] + h[0]) / 2 + between(-8, 8), (hub[1] + h[1]) / 2 + between(-8, 8)], [h[0], h[1] + h[3] / 2 + 2]]; });
+trails.push([[-96, -5], [-90, 2], [-6, 2], [60, 30], [130, 40], [186, 84]]);
+[[13, "rgba(120,100,76,0.45)"], [6, "rgba(92,72,52,0.7)"]].forEach(([width, color]) => trails.forEach(t => {
+  g2.strokeStyle = color; g2.lineWidth = width; g2.lineCap = g2.lineJoin = "round"; g2.beginPath(); t.forEach(([x, z]) => g2.lineTo(px(x), pz(z))); g2.stroke();
+}));
+artTexture.needsUpdate = true;
+const nearTrail = (x, z) => trails.some(t => t.some(([bx, bz], i) => {
+  if (!i) return false;
+  const [ax, az] = t[i - 1], u = THREE.MathUtils.clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1);
+  return Math.hypot(x - ax - (bx - ax) * u, z - az - (bz - az) * u) < 3.2;
+}));
+const open = (x, z, r) => !inWater({ x, z }) && !nearTrail(x, z) && !HOUSES.some(h => Math.abs(x - h[0]) < h[2] / 2 + r && Math.abs(z - h[1]) < h[3] / 2 + r) && Math.hypot(x + 88, z + 3) > 13 && Math.hypot(x - mast.x, z - mast.z) > 9;
+
+// the forest: a few tree shapes, drawn thousands of times with instancing
+const cut = { value: new THREE.Vector3() };
+const forestMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+forestMat.onBeforeCompile = sh => { // thin out branches that would hide you
+  sh.uniforms.cut = cut;
+  sh.vertexShader = "varying vec3 vAt;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvAt = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;");
+  sh.fragmentShader = "uniform vec3 cut; varying vec3 vAt;\n" + sh.fragmentShader.replace("#include <clipping_planes_fragment>",
+    "#include <clipping_planes_fragment>\nif (vAt.y > 1.2 && distance(vAt.xz, cut.xz + vec2(0.0, 2.6)) < 4.2 && mod(gl_FragCoord.x + gl_FragCoord.y * 2.0, 4.0) > 0.5) discard;");
+};
+function treeShape(green, tiers) {
+  const t = new THREE.Group();
+  const part = (geo, color, y, sy = 1) => { const m = new THREE.Mesh(geo, createMaterial(color)); m.position.y = y; m.scale.y = sy; t.add(m); };
+  part(cached(THREE.CylinderGeometry, 0.2, 0.42, 2.2, 6), 0x4a3222, 1.1);
+  for (let i = 0; i < tiers; i++) { const r = 2.1 - i * (1.5 / tiers); part(cached(THREE.ConeGeometry, r, 1.8, 8), green, 2.1 + i * 0.9); part(cached(THREE.ConeGeometry, r * 0.55, 0.85, 8), 0xe8f1f8, 2.62 + i * 0.9); }
+  return merge(t.children, t);
+}
+const shapes2 = [treeShape(0x1f4537, 4), treeShape(0x2a5240, 5), treeShape(0x1b3b40, 3), treeShape(0x35563a, 4)];
+const spotsByChunk = new Map(), dummy = new THREE.Object3D();
+for (let x = -147; x < 208; x += 5.6) for (let z = -117; z < 118; z += 5.6) {
+  const tx = x + between(-2, 2), tz = z + between(-2, 2);
+  if (!open(tx, tz, 4) || Math.random() < 0.2) continue;
+  const key = Math.floor(tx / 40) + ":" + Math.floor(tz / 40) + ":" + Math.floor(Math.random() * 4);
+  (spotsByChunk.get(key) || spotsByChunk.set(key, []).get(key)).push([tx, tz]);
+  mapObstacles.push({ x: tx, z: tz, radius: 0.8 });
+}
+spotsByChunk.forEach((list, key) => {
+  const trees = new THREE.InstancedMesh(shapes2[Number(key.split(":")[2])], forestMat, list.length);
+  list.forEach(([x, z], i) => { dummy.position.set(x, 0, z); dummy.rotation.y = Math.random() * 6; dummy.scale.setScalar(between(0.75, 1.35)); dummy.updateMatrix(); trees.setMatrixAt(i, dummy.matrix); });
+  trees.computeBoundingSphere(); trees.castShadow = true; scene.add(trees);
+});
+
+// undergrowth, fallen logs, rocks, fences and the radio tower
+const woods = new THREE.Group();
+for (let i = 0; i < 700; i++) {
+  const x = between(-145, 205), z = between(-115, 115);
+  if (!open(x, z, 2)) continue;
+  if (i % 4 === 0) { box(woods, between(1.8, 3.4), 0.45, 0.45, 0x5a3c26, x, 0.3, z).rotation.y = between(0, 3); }
+  else if (i % 4 === 1) { const r = new THREE.Mesh(cached(THREE.DodecahedronGeometry, 1, 0), createMaterial(0x6d7681)); r.position.set(x, 0.3, z); r.scale.setScalar(between(0.4, 1)); woods.add(r); }
+  else if (i % 4 === 2) { box(woods, 0.7, 0.55, 0.7, 0x5c3d26, x, 0.28, z); box(woods, 0.75, 0.1, 0.75, 0xeef5fa, x, 0.6, z); }
+  else for (let k = 0; k < 4; k++) box(woods, 0.5, 0.4, 0.5, 0x33553c, x + between(-0.8, 0.8), 0.25, z + between(-0.8, 0.8)).rotation.y = k;
+}
+for (let x = -108; x <= -76; x += 2.2) { [-20, 9].forEach(z => { if (Math.abs(x + 90) > 3) { box(woods, 0.2, 1.1, 0.2, 0x5c4030, x, 0.55, z); box(woods, 2.2, 0.12, 0.1, 0x6d4b31, x + 1.1, 0.85, z); } }); }
+for (let x = -12; x <= 0; x += 0.8) box(woods, 0.7, 0.16, 5, 0x6d4b31, x, 0.14, 2);
+for (let i = 0; i < 12; i++) box(woods, 2.4 - i * 0.16, 0.2, 2.4 - i * 0.16, i % 2 ? 0x9b3a2a : 0xd8d8d0, mast.x, 1 + i * 1.6, mast.z);
+[-1, 1].forEach(a => box(woods, 0.25, 19, 0.25, 0x6a6a66, mast.x + a * 0.6, 9.5, mast.z));
+woods.updateMatrixWorld(true);
+const blocks2 = new Map();
+woods.children.forEach(m => { const key = Math.floor(m.position.x / 45) + ":" + Math.floor(m.position.z / 45); (blocks2.get(key) || blocks2.set(key, []).get(key)).push(m); });
+blocks2.forEach(list => { const mesh = new THREE.Mesh(merge(list, woods), paint); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); });
+
+// grass in the open places
+for (let i = 0; i < 9000; i++) {
+  const x = between(-146, 206), z = between(-116, 116);
+  dummy.position.set(x, 0, z); dummy.rotation.set(between(-0.3, 0.3), between(0, 6), between(-0.3, 0.3)); dummy.scale.setScalar(open(x, z, 1) ? between(0.5, 1.2) : 0); dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);
+}
+grass.instanceMatrix.needsUpdate = true;
+
+// enemies come from deep in the forest
+spawnInitialZombies = function () {
+  [[16, "normal"], [3, "fast"], [5, "wolf"]].forEach(([count, type]) => {
+    for (let i = 0; i < count; i++) { let x, z; do { x = between(-140, 200); z = between(-110, 110); } while (Math.hypot(x + 90, z) < 45); createZombie(x, z, type); }
+  });
+};
+zombieList.forEach(z => scene.remove(z.group)); zombieList.length = 0; spawnInitialZombies();
+const herdBefore = newHerd;
+newHerd = function () { herdBefore(); herd.forEach(d => { if (d.g.position.x > 200) d.g.position.x -= 250; }); };
+herd.forEach(d => { if (d.g.position.x > 200) d.g.position.x -= 250; });
+
+// maps
+chart.width = 1080; mapMenu.querySelector("canvas").width = 1080; mapMenu.querySelector("canvas").style.cssText = "display:block;margin:0 auto 10px;max-width:100%;max-height:64vh;border-radius:8px";
+paintChart = function () {
+  const g = chart.getContext("2d");
+  g.drawImage(art, 0, 0, 1080, 720);
+  g.strokeStyle = "#5b93b8"; g.lineCap = "round"; g.lineWidth = 17; g.beginPath(); course.forEach(c10 => g.lineTo(CX(c10.x), CZ(c10.z))); g.stroke();
+  g.fillStyle = "#5b93b8"; g.beginPath(); g.ellipse(CX(POND.x), CZ(POND.z), POND.rx * 3, POND.rz * 3, 0, 0, 7); g.fill();
+  g.fillStyle = "#2f5641"; mapObstacles.forEach(o => { g.beginPath(); g.arc(CX(o.x), CZ(o.z), 4, 0, 7); g.fill(); });
+  g.fillStyle = "#7a3b28"; HOUSES.forEach(([x, z, w, d]) => g.fillRect(CX(x - w / 2), CZ(z - d / 2), w * 3, d * 3));
+};
+paintChart();
+
+// the story, shown when a new life in the woods begins
+let toldStory = false;
+function tellStory() {
+  card.innerHTML = "<b>One day, you decided to leave.</b><p>You took your dog and moved far from people, into a cabin deep in the forest. For a while it was quiet.</p><p>Then the sickness came. The dead are now walking between the pines, and your dog is the only friend you have left.</p><p>Find three radio parts, call for help from the tower, and keep each other alive.</p><small>Click to begin</small>";
+  card.style.display = "block"; cardTime = 45; toldStory = true;
+}
+pause.addEventListener("click", e => { const a = e.target.dataset.a; if (a === "new" || (a === "play" && !toldStory)) tellStory(); if (a === "load") toldStory = true; });
+const beforeForest = updateEffects;
+updateEffects = function (delta) { beforeForest(delta); cut.value.copy(player.position); crows.forEach(b6 => b6.visible = true); };
+applyGraphics();
 
 // =====================================
 // OYUNU BAŞLAT
